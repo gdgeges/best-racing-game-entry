@@ -1,4 +1,4 @@
-// serve.ts - local dev server for the game (not part of the hand-in).
+// serve.ts - local dev server for the 3D game (not part of the hand-in).
 //   node serve.ts   ->  http://localhost:8080
 import { createServer } from 'node:http';
 import { readFileSync, existsSync, statSync } from 'node:fs';
@@ -21,4 +21,4 @@ createServer((req, res) => {
   }
   res.writeHead(200, { 'content-type': types[extname(file)] || 'application/octet-stream' });
   res.end(readFileSync(file));
-}).listen(port, () => console.log('Cinder Coast GP at http://localhost:' + port));
+}).listen(port, () => console.log('Apex Festival GP at http://localhost:' + port));
