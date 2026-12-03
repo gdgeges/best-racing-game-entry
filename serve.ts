@@ -1,0 +1,24 @@
+// serve.ts - local dev server for the game (not part of the hand-in).
+//   node serve.ts   ->  http://localhost:8080
+import { createServer } from 'node:http';
+import { readFileSync, existsSync, statSync } from 'node:fs';
+import { join, extname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(fileURLToPath(new URL('.', import.meta.url)), 'game');
+const types: Record<string, string> = {
+  '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript',
+  '.css': 'text/css', '.json': 'application/json', '.png': 'image/png',
+  '.jpg': 'image/jpeg', '.svg': 'image/svg+xml',
+};
+const port = Number(process.env.PORT || 8080);
+createServer((req, res) => {
+  let path = decodeURIComponent((req.url || '/').split('?')[0]);
+  if (path === '/') path = '/index.html';
+  const file = join(root, path);
+  if (!file.startsWith(root) || !existsSync(file) || !statSync(file).isFile()) {
+    res.writeHead(404); res.end('not found'); return;
+  }
+  res.writeHead(200, { 'content-type': types[extname(file)] || 'application/octet-stream' });
+  res.end(readFileSync(file));
+}).listen(port, () => console.log('Cinder Coast GP at http://localhost:' + port));
