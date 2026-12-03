@@ -1,19 +1,157 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<title>Apex Festival GP - 3D Racing</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
-<title>Cinder Coast Grand Prix</title>
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #101820; }
-  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  html, body { margin:0; padding:0; overflow:hidden; background:#0b1622; height:100%;
+    font-family:"Segoe UI", "Helvetica Neue", Arial, sans-serif; color:#fff;
+    -webkit-user-select:none; user-select:none; }
+  #game { position:fixed; inset:0; }
+  canvas { display:block; }
+  #vignette { position:fixed; inset:0; pointer-events:none; opacity:0;
+    background:radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(4,10,24,0.55) 100%); }
+  .hud { position:fixed; z-index:5; pointer-events:none; }
+  /* position + lap, top-left */
+  #posBox { top:18px; left:22px; }
+  #posBig { font-size:54px; font-weight:800; font-style:italic; line-height:0.95;
+    text-shadow:0 2px 0 rgba(0,0,0,0.35), 0 0 22px rgba(0,194,255,0.35); }
+  #posBig small { font-size:24px; font-weight:600; color:#ffd23f; }
+  #lapLine { font-size:19px; font-weight:700; letter-spacing:2px; margin-top:2px; }
+  #lapLine span { color:#ffd23f; }
+  #progWrap { margin-top:10px; width:250px; height:8px; background:rgba(255,255,255,0.22);
+    border-radius:5px; position:relative; }
+  #progFill { height:100%; width:0%; border-radius:5px;
+    background:linear-gradient(90deg,#00c2ff,#7bed9f,#ffd23f); }
+  .progDot { position:absolute; top:-3px; width:5px; height:14px; border-radius:2px;
+    background:rgba(255,255,255,0.75); }
+  /* lap times, bottom-left */
+  #timesBox { left:22px; bottom:20px; font-size:16px; font-weight:600; line-height:1.5;
+    text-shadow:0 1px 3px rgba(0,0,0,0.6); }
+  #timesBox .lab { color:#9fd8ff; font-size:12px; letter-spacing:2px; margin-right:8px; }
+  #timesBox .best { color:#ffd23f; }
+  /* speed cluster, bottom-right */
+  #speedBox { right:26px; bottom:16px; text-align:right; }
+  #speedArc { width:170px; height:100px; }
+  #speedNum { font-size:64px; font-weight:800; font-style:italic; line-height:0.9;
+    margin-top:-64px; text-shadow:0 2px 0 rgba(0,0,0,0.4); }
+  #speedUnit { font-size:15px; font-weight:700; letter-spacing:3px; color:#ffd23f; }
+  #gearLine { font-size:14px; font-weight:700; letter-spacing:2px; color:#cfe9ff; margin-top:2px; }
+  #driftLine { font-size:13px; font-weight:700; letter-spacing:2px; color:#ff9ff3; margin-top:1px; min-height:16px; }
+  /* nitro meter */
+  #boostWrap { margin:8px 0 0 auto; width:170px; height:11px; background:rgba(255,255,255,0.20);
+    border-radius:6px; overflow:hidden; border:1px solid rgba(255,255,255,0.35); }
+  #boostFill { height:100%; width:0%; background:linear-gradient(90deg,#00c2ff,#2eff7b); transition:width 0.12s; }
+  #boostLab { font-size:11px; font-weight:800; letter-spacing:3px; color:#7bed9f; margin-top:3px; }
+  /* small popup toasts (position changes, best lap, pads, drift score) */
+  #toast { top:13%; left:0; right:0; text-align:center; font-size:27px; font-weight:800;
+    font-style:italic; letter-spacing:2px; opacity:0; transition:opacity 0.15s;
+    text-shadow:0 2px 0 rgba(0,0,0,0.45), 0 0 24px rgba(0,194,255,0.45); color:#fff; }
+  #toast small { display:block; font-size:15px; letter-spacing:4px; color:#ffd23f; font-style:normal; }
+  #credit { position:fixed; z-index:6; right:12px; bottom:5px; font-size:12px; font-weight:700;
+    letter-spacing:2px; color:rgba(255,255,255,0.8); text-shadow:0 1px 3px rgba(0,0,0,0.7); pointer-events:none; }
+  /* minimap, top-right */
+  #mapBox { top:18px; right:22px; text-align:right; }
+  #minimap { background:rgba(6,18,32,0.45); border:2px solid rgba(255,255,255,0.25); border-radius:10px; }
+  /* center banners + countdown */
+  #banner { top:21%; left:0; right:0; text-align:center; font-size:44px; font-weight:800;
+    font-style:italic; letter-spacing:3px; opacity:0; transition:opacity 0.18s;
+    text-shadow:0 3px 0 rgba(0,0,0,0.4), 0 0 30px rgba(255,210,63,0.5); color:#ffd23f; }
+  #banner small { display:block; font-size:19px; letter-spacing:5px; color:#fff; font-style:normal; }
+  #lights { top:34%; left:0; right:0; text-align:center; }
+  .lamp { display:inline-block; width:44px; height:44px; border-radius:50%; margin:0 9px;
+    background:#26313d; border:3px solid rgba(255,255,255,0.35); }
+  .lamp.on { background:#ff2d40; box-shadow:0 0 34px #ff2d40; }
+  .lamp.go { background:#2eff7b; box-shadow:0 0 34px #2eff7b; }
+  /* menu + results overlays */
+  .panel { position:fixed; z-index:8; left:50%; top:50%; transform:translate(-50%,-50%);
+    background:rgba(7,17,30,0.82); border:2px solid rgba(255,255,255,0.28); border-radius:16px;
+    padding:28px 40px; text-align:center; backdrop-filter: blur(3px); }
+  #menu h1 { margin:0 0 4px; font-size:46px; font-style:italic; font-weight:800; letter-spacing:1px;
+    background:linear-gradient(90deg,#00c2ff,#7bed9f,#ffd23f,#ff6b81);
+    -webkit-background-clip:text; background-clip:text; color:transparent; }
+  #menu p { margin:6px 0; color:#d7ecff; font-size:16px; }
+  #startBtn { pointer-events:auto; cursor:pointer; margin-top:14px; font-size:21px; font-weight:800;
+    letter-spacing:2px; color:#08222e; background:linear-gradient(90deg,#ffd23f,#ff9f43);
+    border:none; border-radius:10px; padding:12px 38px; }
+  #startBtn:hover { filter:brightness(1.1); }
+  #results { display:none; min-width:520px; }
+  #results h2 { margin:0 0 2px; font-size:34px; font-style:italic; letter-spacing:1px; }
+  #checkers { height:16px; margin:8px -40px 12px;
+    background:repeating-conic-gradient(#fff 0% 25%, #10131a 0% 50%) 0 0/16px 16px; }
+  #results table { width:100%; border-collapse:collapse; font-size:17px; }
+  #results th { color:#9fd8ff; font-size:12px; letter-spacing:2px; padding:4px 8px; text-align:left; }
+  #results td { padding:5px 8px; text-align:left; font-weight:600; }
+  #results tr.me td { color:#ffd23f; }
+  #results tr td:first-child { font-weight:800; font-style:italic; }
+  #hint { bottom:8px; left:0; right:0; text-align:center; font-size:13px; letter-spacing:1px;
+    color:rgba(255,255,255,0.65); }
 </style>
 </head>
 <body>
-<canvas id="game" width="1280" height="800" aria-label="Cinder Coast Grand Prix: a top-down circuit racer. Drive with WASD or arrow keys, Space to drift."></canvas>
-<p id="status" role="status" aria-live="polite"></p>
-<script type="module" src="./src/main.js"></script>
+<div id="game"></div>
+<div id="vignette"></div>
+
+<div class="hud" id="posBox">
+  <div id="posBig">P8<small> / 8</small></div>
+  <div id="lapLine">LAP <span>1 / 3</span></div>
+  <div id="progWrap"><div id="progFill"></div></div>
+</div>
+
+<div class="hud" id="mapBox"><canvas id="minimap" width="172" height="132"></canvas></div>
+
+<div class="hud" id="timesBox">
+  <div><span class="lab">TIME</span><span id="tCur">0:00.0</span></div>
+  <div><span class="lab">LAST</span><span id="tLast">--:--.-</span></div>
+  <div><span class="lab">BEST</span><span class="best" id="tBest">--:--.-</span></div>
+</div>
+
+<div class="hud" id="speedBox">
+  <svg id="speedArc" viewBox="0 0 170 100">
+    <path d="M 12 92 A 78 78 0 0 1 158 92" fill="none" stroke="rgba(255,255,255,0.25)" stroke-width="9" stroke-linecap="round"/>
+    <path id="arcFill" d="M 12 92 A 78 78 0 0 1 158 92" fill="none" stroke="#ffd23f" stroke-width="9" stroke-linecap="round" stroke-dasharray="245" stroke-dashoffset="245"/>
+  </svg>
+  <div id="speedNum">0</div>
+  <div id="speedUnit">KM/H</div>
+  <div id="gearLine">APEX FESTIVAL GP</div>
+  <div id="driftLine"></div>
+  <div id="boostWrap"><div id="boostFill"></div></div>
+  <div id="boostLab">NITRO - SHIFT</div>
+</div>
+
+<div class="hud" id="toast"></div>
+
+<div class="hud" id="banner"></div>
+<div class="hud" id="lights" style="display:none">
+  <span class="lamp" id="lamp0"></span><span class="lamp" id="lamp1"></span><span class="lamp" id="lamp2"></span>
+</div>
+
+<div class="panel" id="menu">
+  <h1>APEX FESTIVAL GP</h1>
+  <p>Three laps of the Horizon-style festival circuit: coast, jungle, old town.</p>
+  <p>Drive: WASD / arrows &nbsp;|&nbsp; Drift: SPACE &nbsp;|&nbsp; Nitro: SHIFT &nbsp;|&nbsp; Steer with mouse held down</p>
+  <p>Fill the nitro meter by drifting, hit the cyan boost pads, and hunt for the two shortcut cuts.</p>
+  <button id="startBtn">START RACE</button>
+</div>
+
+<div class="panel" id="results">
+  <h2 id="resTitle">FINISH</h2>
+  <div id="checkers"></div>
+  <table>
+    <thead><tr><th>POS</th><th>DRIVER</th><th>TOTAL</th><th>BEST LAP</th><th>GAP</th></tr></thead>
+    <tbody id="resBody"></tbody>
+  </table>
+</div>
+
+<div class="hud" id="hint">ENTER start &nbsp; SPACE drift &nbsp; SHIFT nitro &nbsp; R restart</div>
+<div id="credit">@GDGEGES</div>
+
+<script src="three.min.js"></script>
+<script src="src/track.js"></script>
+<script src="src/car.js"></script>
+<script src="src/scenery.js"></script>
+<script src="src/game.js"></script>
 </body>
 </html>
